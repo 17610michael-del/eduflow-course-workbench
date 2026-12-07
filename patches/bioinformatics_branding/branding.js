@@ -1,4 +1,4 @@
-  // --- bioinformatics branding v3 ---
+  // --- bioinformatics branding v4 ---
   // Independent home-panel collapse (degree instance only) and local logo fallback.
   (() => {
     const collapsePrefix = 'eduflow:home-panel:';

@@ -14,17 +14,21 @@ The patcher is deliberately narrow:
 It never edits app.py, config.py, .env, SQLite, nginx or systemd.  All changes
 are gated by ``config.COURSE_ONLY_SLUG == 'degree'`` in the templates, so the
 two bioinformatics instances keep their present display behaviour.  The degree
-shells also append ``?v=eduflow-branding-3`` to app.css/app.js so browsers do
+shells also append ``?v=eduflow-branding-4`` to app.css/app.js so browsers do
 not keep serving the previous release from cache.
 
 The two home-panel toggles are compact text buttons: they read ``隐藏`` while
 the panel is open and ``展开`` after it is collapsed.
 
-The public patcher is fail-closed about the previous release.  It accepts the
-original templates/static shape or its own v3 output, and refuses an app that
-still carries v2 markers instead of guessing where that block ends.  Generate
-v3 from a pristine original app copy; an already-v2 app must first be restored
-from source control or from the v2 backup files.
+The footer stays a right-aligned cluster: both emblems, then 生物信息中心 and
+the contact address.  The emblem frames are 34px on desktop and 30px on
+mobile, with much tighter footer padding than v3.
+
+The public patcher is fail-closed about previous releases.  It accepts the
+original templates/static shape or its own v4 output, and refuses an app that
+still carries v2 or v3 markers instead of guessing where that block ends.
+Generate v4 from a pristine original app copy; an already-v2/v3 app must first
+be restored from source control or from the backup files.
 
 Dry-run is the default.  ``--apply`` writes timestamped backups and verifies
 the written files; on failure it restores what it changed.  ``--revert``
@@ -56,12 +60,18 @@ class PatchError(RuntimeError):
 
 PATCH_DIR = Path(__file__).resolve().parent
 BACKUP_INFIX = ".bioinfo-branding.bak."
-CSS_MARKER = "/* --- bioinformatics branding v3 --- */"
-JS_MARKER = "// --- bioinformatics branding v3 ---"
+CSS_MARKER = "/* --- bioinformatics branding v4 --- */"
+JS_MARKER = "// --- bioinformatics branding v4 ---"
+CSS_MARKER_V3 = "/* --- bioinformatics branding v3 --- */"
+JS_MARKER_V3 = "// --- bioinformatics branding v3 ---"
 CSS_MARKER_V2 = "/* --- bioinformatics branding v2 --- */"
 JS_MARKER_V2 = "// --- bioinformatics branding v2 ---"
-ASSET_VERSION = "eduflow-branding-3"
+ASSET_VERSION = "eduflow-branding-4"
+ASSET_VERSION_V3 = "eduflow-branding-3"
 ASSET_VERSION_V2 = "eduflow-branding-2"
+ASSET_VERSIONS_PREVIOUS = ((ASSET_VERSION_V3, "v3"), (ASSET_VERSION_V2, "v2"))
+CSS_MARKERS_PREVIOUS = ((CSS_MARKER_V3, "v3"), (CSS_MARKER_V2, "v2"))
+JS_MARKERS_PREVIOUS = ((JS_MARKER_V3, "v3"), (JS_MARKER_V2, "v2"))
 ASSET_CSS_OLD = (
     '<link rel="stylesheet" href="{{ url_for(\'static\', filename=\'app.css\') }}">'
 )
@@ -290,6 +300,29 @@ def _forbid(text: str, marker: str, label: str) -> None:
         raise PatchError(f"{label}: old marker still present: {marker}")
 
 
+def _refuse_previous_version(
+    text: str,
+    label: str,
+    *,
+    asset: bool = False,
+    markers: Tuple[Tuple[str, str], ...] = (),
+) -> None:
+    """Fail closed on v2/v3 output instead of deleting an unknown block."""
+    if asset:
+        for version, tag in ASSET_VERSIONS_PREVIOUS:
+            if "?v=" + version in text:
+                raise PatchError(
+                    f"{label}: already carries {tag} branding ({version}); restore "
+                    "the original file before applying v4"
+                )
+    for marker, tag in markers:
+        if marker in text:
+            raise PatchError(
+                f"{label}: already carries the {tag} branding marker; restore the "
+                "original file before applying v4"
+            )
+
+
 def _parse_jinja(text: str, label: str) -> None:
     if jinja2 is None:
         return
@@ -312,11 +345,7 @@ def _version_assets(text: str, label: str) -> str:
     Jinja appends the query string only when the instance is degree, so the two
     bioinformatics instances keep their original static URLs and files.
     """
-    if "?v=" + ASSET_VERSION_V2 in text:
-        raise PatchError(
-            f"{label}: v2 asset URLs found; restore the original template "
-            "before applying v3"
-        )
+    _refuse_previous_version(text, label, asset=True)
     if ASSET_VERSION in text:
         if text.count("?v=" + ASSET_VERSION) != 2:
             raise PatchError(f"{label}: expected exactly two versioned static URLs")
@@ -331,7 +360,8 @@ def _validate_asset_version(text: str, label: str) -> None:
         raise PatchError(f"{label}: expected exactly two versioned static URLs")
     _forbid(text, ASSET_CSS_OLD, label)
     _forbid(text, ASSET_JS_OLD, label)
-    _forbid(text, "?v=" + ASSET_VERSION_V2, label)
+    for version, _tag in ASSET_VERSIONS_PREVIOUS:
+        _forbid(text, "?v=" + version, label)
 
 
 def _insert_base_footer(text: str) -> str:
@@ -364,11 +394,7 @@ def patch_base_text(text: str) -> Tuple[str, str]:
             if ASSET_VERSION in text:
                 validate_base_text(text)
                 return text, "already patched"
-            if "?v=" + ASSET_VERSION_V2 in text:
-                raise PatchError(
-                    "base.html already carries v2 branding; restore the original "
-                    "template before applying v3"
-                )
+            _refuse_previous_version(text, "base.html", asset=True)
         raise PatchError("base.html is partially patched; review before retrying")
     if "_site_footer.html" in text:
         raise PatchError("base.html already contains a footer include without the alias import")
@@ -408,7 +434,7 @@ def patch_home_text(text: str) -> Tuple[str, str]:
             if ATTENTION_BUTTON_V2 in text or UPDATES_BUTTON_V2 in text:
                 raise PatchError(
                     "home.html already carries v2 toggle buttons; restore the "
-                    "original template before applying v3"
+                    "original template before applying v4"
                 )
         raise PatchError("home.html is partially patched; review before retrying")
     text = _replace_line_by_stripped(
@@ -480,11 +506,7 @@ def patch_auth_base_text(text: str) -> Tuple[str, str]:
             if ASSET_VERSION in text:
                 validate_auth_base_text(text)
                 return text, "already patched"
-            if "?v=" + ASSET_VERSION_V2 in text:
-                raise PatchError(
-                    "auth_base.html already carries v2 branding; restore the "
-                    "original template before applying v3"
-                )
+            _refuse_previous_version(text, "auth_base.html", asset=True)
         raise PatchError("auth_base.html is partially patched; review before retrying")
     if "_site_footer.html" in text or "{{ instance_course_name() }}" in text:
         raise PatchError("auth_base.html already contains part of the patch")
@@ -519,11 +541,7 @@ def patch_login_text(text: str) -> Tuple[str, str]:
             if ASSET_VERSION in text:
                 validate_login_text(text)
                 return text, "already patched"
-            if "?v=" + ASSET_VERSION_V2 in text:
-                raise PatchError(
-                    "login.html already carries v2 branding; restore the "
-                    "original template before applying v3"
-                )
+            _refuse_previous_version(text, "login.html", asset=True)
         raise PatchError("login.html is partially patched; review before retrying")
     if "_site_footer.html" in text or "{{ instance_course_name() }}" in text:
         raise PatchError("login.html already contains part of the patch")
@@ -553,11 +571,7 @@ def patch_css_text(text: str) -> Tuple[str, str]:
     if CSS_MARKER in text:
         validate_css_text(text)
         return text, "already patched"
-    if CSS_MARKER_V2 in text:
-        raise PatchError(
-            "app.css already carries v2 branding; restore the original "
-            "static/app.css before applying v3"
-        )
+    _refuse_previous_version(text, "app.css", markers=CSS_MARKERS_PREVIOUS)
     if ".site-footer" in text or "[data-collapse-body][hidden]" in text:
         raise PatchError("app.css appears partially patched; review before retrying")
     block = _read_text(PATCH_DIR / "branding.css").strip("\n")
@@ -578,7 +592,14 @@ def validate_css_text(text: str) -> None:
     _require(text, ".panel-toggle:focus-visible", "app.css")
     _require(text, "data-collapse-body][hidden]", "app.css")
     _require(text, "@media (max-width: 580px)", "app.css")
-    _forbid(text, CSS_MARKER_V2, "app.css")
+    _require(text, "padding: 8px 38px 10px;", "app.css")
+    _require(text, "width: 34px; height: 34px;", "app.css")
+    _require(text, "padding: 6px 12px 8px;", "app.css")
+    _require(text, "width: 30px; height: 30px;", "app.css")
+    _forbid(text, "width: 64px; height: 64px;", "app.css")
+    _forbid(text, "width: 56px; height: 56px;", "app.css")
+    for marker, _tag in CSS_MARKERS_PREVIOUS:
+        _forbid(text, marker, "app.css")
     _forbid(text, "transform: rotate(180deg)", "app.css")
 
 
@@ -586,12 +607,8 @@ def patch_js_text(text: str) -> Tuple[str, str]:
     if JS_MARKER in text:
         validate_js_text(text)
         return text, "already patched"
+    _refuse_previous_version(text, "app.js", markers=JS_MARKERS_PREVIOUS)
     anchor = "  function escapeHtml(value) {"
-    if JS_MARKER_V2 in text:
-        raise PatchError(
-            "app.js already carries v2 branding; restore the original "
-            "static/app.js before applying v3"
-        )
     if "data-site-logo" in text or "data-collapse-toggle" in text:
         raise PatchError("app.js appears partially patched; review before retrying")
     if text.count(anchor) != 1:
@@ -611,13 +628,15 @@ def validate_js_text(text: str) -> None:
     _require(text, "localStorage", "app.js")
     anchor = "  function escapeHtml(value) {"
     _require(text, anchor, "app.js")
-    _forbid(text, JS_MARKER_V2, "app.js")
+    for marker, _tag in JS_MARKERS_PREVIOUS:
+        _forbid(text, marker, "app.js")
     if text.find(JS_MARKER) > text.find(anchor):
         raise PatchError("app.js: branding block was inserted after escapeHtml")
 
 
 def validate_partial_text(text: str, name: str) -> None:
     _parse_jinja(text, name)
+    _require(text, "bioinformatics branding v4", name)
     if name == "_bio_branding.html":
         for marker in ("macro course_name", "macro course_subtitle", "macro instance_course_name"):
             _require(text, marker, name)

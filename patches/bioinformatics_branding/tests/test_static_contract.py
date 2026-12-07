@@ -10,7 +10,11 @@ class StaticContractTests(unittest.TestCase):
     def test_css_contract(self):
         css = (PATCH_DIR / "branding.css").read_text(encoding="utf-8")
         for marker in (
-            "/* --- bioinformatics branding v3 --- */",
+            "/* --- bioinformatics branding v4 --- */",
+            "width: 34px; height: 34px;",
+            "width: 30px; height: 30px;",
+            "padding: 8px 38px 10px;",
+            "padding: 6px 12px 8px;",
             ".site-footer",
             ".site-footer-brand",
             ".site-footer-org--college .site-footer-logo-frame",
@@ -32,7 +36,7 @@ class StaticContractTests(unittest.TestCase):
     def test_js_contract(self):
         js = (PATCH_DIR / "branding.js").read_text(encoding="utf-8")
         for marker in (
-            "// --- bioinformatics branding v3 ---",
+            "// --- bioinformatics branding v4 ---",
             "data-collapse-toggle",
             "data-site-logo",
             "data-toggle-label",

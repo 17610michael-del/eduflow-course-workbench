@@ -62,7 +62,8 @@ class PatcherTests(unittest.TestCase):
         self.assertIn("_site_footer.html", auth)
         self.assertIn("_site_footer.html", login)
         for name, text in (("base", base), ("auth", auth), ("login", login)):
-            self.assertEqual(text.count("?v=eduflow-branding-3"), 2, name)
+            self.assertEqual(text.count("?v=eduflow-branding-4"), 2, name)
+            self.assertNotIn("?v=eduflow-branding-3", text, name)
             self.assertNotIn("?v=eduflow-branding-2", text, name)
             self.assertIn("bioinfo-degree", text, name)
             self.assertIn("config.get('COURSE_ONLY_SLUG') == 'degree'", text, name)
@@ -104,9 +105,14 @@ class PatcherTests(unittest.TestCase):
     def test_v2_shell_is_refused(self):
         self.assertEqual(self._run("--apply"), 0)
         base = (self.root / "templates" / "base.html").read_text(encoding="utf-8")
-        v2 = base.replace("?v=eduflow-branding-3", "?v=eduflow-branding-2")
+        v2 = base.replace("?v=eduflow-branding-4", "?v=eduflow-branding-2")
         with self.assertRaisesRegex(patcher.PatchError, "v2"):
             patcher.patch_base_text(v2)
+
+    def test_v3_shell_is_refused(self):
+        base, _ = patcher.patch_base_text(fixtures.BASE)
+        with self.assertRaises(patcher.PatchError):
+            patcher.patch_base_text(base.replace("?v=eduflow-branding-4", "?v=eduflow-branding-3"))
 
     def test_v2_home_toggle_is_refused(self):
         home = (self.root / "templates" / "home.html").read_text(encoding="utf-8")

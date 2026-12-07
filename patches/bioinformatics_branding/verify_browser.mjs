@@ -78,6 +78,18 @@ try {
     const box = footer.getBoundingClientRect();
     return Math.abs(box.bottom + window.scrollY - Math.max(innerHeight, document.documentElement.scrollHeight)) < 3;
   })()`;
+  const compactFooter = (height, badge) => `(() => {
+    const footer = document.querySelector('footer.site-footer');
+    const frames = [...footer.querySelectorAll('.site-footer-logo-frame')];
+    return footer.getBoundingClientRect().height <= ${height} && frames.length === 2 && frames.every(frame => {
+      const box = frame.getBoundingClientRect();
+      const image = frame.querySelector('img').getBoundingClientRect();
+      return box.height <= ${badge} && image.width > 16 && image.height > 16 &&
+        image.top >= box.top - 1 && image.bottom <= box.bottom + 1 &&
+        image.left >= box.left - 1 && image.right <= box.right + 1;
+    });
+  })()`;
+  const footerHeight = `Math.round(document.querySelector('footer.site-footer').getBoundingClientRect().height)`;
   const desktopFooterCluster = `(() => {
     const footer = document.querySelector('footer.site-footer').getBoundingClientRect();
     const logos = document.querySelector('.site-footer-orgs').getBoundingClientRect();
@@ -92,7 +104,9 @@ try {
     await retry(() => js(logoReady));
     assert.equal(await js(footerAtBottom), true, `Footer bottom ${path}`);
     assert.equal(await js(desktopFooterCluster), true, `Footer desktop cluster ${path}`);
+    assert.equal(await js(compactFooter(54, 34)), true, `Desktop footer <=54px with 34px badges ${path}`);
   }
+  const desktopHeight = await js(footerHeight);
   await open('/assignments.html');
   assert.equal(await js("Math.abs(document.querySelector('footer.site-footer').getBoundingClientRect().bottom - innerHeight) < 3"), true, 'Short assignments page fits the viewport');
   assert.equal(await js(`(() => { const p = document.querySelector('main > .page'); const m = p.parentElement; return p.getBoundingClientRect().width >= Math.min(m.getBoundingClientRect().width, parseFloat(getComputedStyle(p).maxWidth) || 1300) - 1; })()`), true, 'Original content width is preserved');
@@ -123,10 +137,16 @@ try {
   const noFooterOverflow = `(() => { const r = document.querySelector('footer.site-footer').getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth && document.querySelector('.site-footer-inner').scrollWidth <= r.width + 1; })()`;
   assert.equal(await js(noFooterOverflow), true);
   assert.equal(await js(togglesOnRight), true, 'Both buttons remain at end on mobile');
+  await open('/assignments.html');
+  await retry(() => js(logoReady));
+  assert.equal(await js(footerAtBottom), true, 'Mobile assignments footer stays at page bottom');
+  assert.equal(await js(compactFooter(76, 30)), true, 'Mobile assignments footer stays compact');
   await open('/login.html');
   await retry(() => js(logoReady));
   assert.equal(await js(noFooterOverflow), true);
-  console.log('BROWSER_OK desktop/mobile, 2 logos, 2 independent toggles, reload persistence, footer fit');
+  assert.equal(await js(compactFooter(76, 30)), true, 'Mobile footer stays compact without clipping');
+  const mobileHeight = await js(footerHeight);
+  console.log(`BROWSER_OK footer ${desktopHeight}px desktop/${mobileHeight}px mobile; 2 logos; 2 independent toggles; reload persistence`);
 } finally {
   if (ws) ws.close();
   http.close();

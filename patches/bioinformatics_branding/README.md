@@ -7,7 +7,7 @@
 - 只改主站（`COURSE_ONLY_SLUG=degree`）的**展示层**：`学位+` → `生物信息学`，侧栏副标题 `193 内网服务器` → `生物信息中心`。
 - `home.html` 的 `Items that need your attention` 与 `Follow the latest updates` 两板块可分别隐藏/展开；右侧按钮为紧凑文字按钮，展开时显示“隐藏”，折叠后显示“展开”。偏好写入浏览器 `localStorage`，刷新后保留；点击顶栏通知（`#attention`）会展开通知板块。
 - `base.html`、`auth_base.html`、`login.html` 三个独立壳都接入公共页脚；`base.html` 覆盖主应用所有子页，登录/认证页由后两者覆盖。页脚在短页贴视口底、长页贴内容底，不做 fixed 覆盖；AI 定高页可向下滚到底。
-- degree 三壳的 `app.css`/`app.js` URL 追加 `?v=eduflow-branding-3`（Jinja 仅 degree 生效），避免浏览器继续使用旧缓存；其他两站 URL 与标记保持原样。
+- degree 三壳的 `app.css`/`app.js` URL 追加 `?v=eduflow-branding-4`（Jinja 仅 degree 生效），避免浏览器继续使用旧缓存；其他两站 URL 与标记保持原样。
 - 页脚：北京农学院校徽、植物科学技术学院院徽、`生物信息中心`、`mailto:sen.wang@bua.edu.cn`；手机端换行，不横向溢出。
 - 跨站 gate 固定为 `config.get('COURSE_ONLY_SLUG') == 'degree'`。`生信（研）`、`生信（本）`两站不显示页脚/折叠按钮，课程名与现有显示行为不变。
 - 不编辑 `.env`、SQLite、`app.py`、nginx、systemd；不改任何凭据。院徽/校徽不重绘、不联网抓取。
@@ -46,14 +46,14 @@
 | `templates/home.html` | 两个 `panel-heading` 内插入 degree-gated `button[data-collapse-toggle]`；`.attention-list` 与 `.timeline` 加 `id` + `data-collapse-body` |
 | `templates/auth_base.html` | `<!doctype html>` 后 import；标题 `{{ config.COURSE_NAME }}` → `{{ instance_course_name() }}`；`</main>` 后 footer |
 | `templates/login.html` | 同上，另将 `登录{{ config.COURSE_NAME }}` → `登录{{ instance_course_name() }}` |
-| `static/app.css` | 末尾追加 `branding.css`，带 `bioinformatics branding v3` 标记 |
+| `static/app.css` | 末尾追加 `branding.css`，带 `bioinformatics branding v4` 标记 |
 | `static/app.js` | 在 `function escapeHtml` 前插入 `branding.js`，带同一版本标记 |
 
 所有改动都有唯一锚点；第二次运行会报告 `already patched`，不会重复插入。锚点不匹配、半补丁或同名 footer 已存在时会拒绝而不是猜着改。
 
 ## 版本边界（fail-closed）
 
-- patcher 只接受**原始未打补丁**的六个文件，或它自己写出的 v3。若检测到 `?v=eduflow-branding-2`、v2 CSS/JS marker 或 v2 箭头按钮，会直接报错退出；它不会删除 v2 marker 之后可能存在的未知内容，也不会猜测 v2 块的结束位置。
+- patcher 只接受**原始未打补丁**的六个文件，或它自己写出的 v4。检测到 v2/v3 缓存参数或 CSS/JS 标记时会直接退出，不截断旧样式或脚本。
 - 因此，已经装过 v2 的 app 必须先在 staging/备份中恢复原始 `templates/base.html`、`templates/home.html`、`templates/auth_base.html`、`templates/login.html`、`static/app.css`、`static/app.js`，再运行 v3 patch。原始文件可取自 v2 安装时生成的 `*.bioinfo-branding.bak.*`、Git 历史或发布包。
 - 公共补丁推 Git 时保持同一约束；线上部署的 hash gate 不能替代 patcher 自身的 fail-closed 检查。
 
@@ -107,7 +107,7 @@ Flask 三站验收（主会话已有脚本，建议至少覆盖）：
 - degree 主页：侧栏 `<strong>生物信息学</strong>`、`<small>生物信息中心</small>`；页面 `<title>` 不含“学位+”；登录/认证页标题为“生物信息学”。
 - degree 主页：两个板块标题右侧各有紧凑文字按钮；展开时按钮显示“隐藏”，点击后内容隐藏且按钮显示“展开”、`aria-expanded=false`；刷新后保持；两个板块互不影响；点击顶栏通知跳到 `#attention` 时通知板块展开。键盘 Tab 到按钮时焦点环清晰可见。
 - degree 所有继承 `base.html` 的子页 + 登录/认证页：底部有 footer；`GET /static/branding/bua-logo.png`、`/static/branding/college-logo.png` 均 200；footer 含 `生物信息中心` 和 `mailto:sen.wang@bua.edu.cn`。
-- 手机宽度（≤580px）：footer 纵向排列，徽标 56×56，邮箱可换行，页面无横向滚动。
+- 紧凑页脚：桌面徽标外框 34×34，手机（≤580px）30×30，单位和邮箱保持同组靠右，空间不足时换行。
 - 生信（研）/生信（本）：侧栏课程名仍为各自值，无 footer、无折叠按钮；登录/认证页标题仍为各自课程名。
 - 版本边界：对已装 v2 的副本运行 `--apply` 必须返回 2 且不写任何文件；patcher 不得自动改写 v2 marker 之后的内容。
 - 可选：`brand_config.py` 应用后，API `/api/auth/me` 的 `course.name` 也随 DB 同步为“生物信息学”；未应用时该 JSON 仍可能是旧值，但页面展示由模板宏兼容。
