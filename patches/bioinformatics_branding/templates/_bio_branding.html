@@ -1,0 +1,15 @@
+{#-
+  Display aliases for the degree instance only.
+  No database or environment value is changed here: the existing degree values
+  are mapped at render time when COURSE_ONLY_SLUG=degree.  Other course
+  instances (bioinformatics / bio_undergrad) render their own values unchanged.
+-#}
+{% macro course_name(course) -%}
+{%- if config.get('COURSE_ONLY_SLUG') == 'degree' and course and course.slug == 'degree' and course.name == '学位+' -%}生物信息学{%- else -%}{{ course.name if course else '' }}{%- endif -%}
+{%- endmacro %}
+{% macro course_subtitle(course) -%}
+{%- if config.get('COURSE_ONLY_SLUG') == 'degree' and course and course.slug == 'degree' and course.subtitle == '193 内网服务器' -%}生物信息中心{%- else -%}{{ course.subtitle if course else '' }}{%- endif -%}
+{%- endmacro %}
+{% macro instance_course_name() -%}
+{%- if config.get('COURSE_ONLY_SLUG') == 'degree' and config.get('COURSE_NAME') == '学位+' -%}生物信息学{%- else -%}{{ config.get('COURSE_NAME', '') }}{%- endif -%}
+{%- endmacro %}
